@@ -1,20 +1,40 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# WxTable — Vidarbha Weather Observations
 
-# Run and deploy your AI Studio app
+WxTable is a production-ready web application designed to scrape, visualize, and share high-fidelity weather observation reports for the Vidarbha region (Maharashtra), sourced directly from IMD Nagpur.
 
-This contains everything you need to run your app locally.
+## Features
 
-View your app in AI Studio: https://ai.studio/apps/62c79b10-8076-408c-beb9-be9b3c091343
+- **Live Data Scraping**: Real-time extraction of weather observations from IMD Nagpur.
+- **High-Fidelity Visualization**: Modern, responsive table view with dark mode support.
+- **Flexible Export**: Generate reports in multiple formats including JPEG, PNG, Markdown, and TSV.
+- **WhatsApp Integration**: Seamlessly share images or text reports directly to WhatsApp.
+- **Selective Mode**: Customize which weather parameters (Temperature, Humidity, Rainfall) to include in your reports.
+
+## Tech Stack
+
+- **Frontend**: React 19, Vite, Tailwind CSS, Framer Motion
+- **Backend**: Vercel Serverless Functions (Node.js)
+- **Scraping**: Axios & Cheerio
+- **Export**: html-to-image
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
+1. **Install dependencies**:
+   ```bash
+   npm install
+   ```
+2. **Run the development server**:
+   ```bash
+   npm run dev
+   ```
+3. **Build for production**:
+   ```bash
+   npm run build
+   ```
 
+## Deployment
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+The app is optimized for deployment on **Vercel**. Simply connect your GitHub repository and Vercel will automatically handle the build and serverless function deployment.
+
+---
+*Data Source: [IMD Nagpur Observations](https://www.imdnagpur.gov.in/pages/observations.php)*
