@@ -104,21 +104,37 @@ export const shareWhatsApp = async (
     const file = new File([blob], `${fileName}.${format}`, { type: `image/${format}` });
 
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      // Step 1: Try sharing with files only (cleanest, no caption — works on Chrome)
       try {
-        await navigator.share({
-          files: [file],
-          text: ' ',
-        });
+        await navigator.share({ files: [file] });
         addLog("Image shared.");
+        return;
       } catch (e: any) {
         if (e?.name === 'AbortError') {
           addLog("Share cancelled by user.");
-        } else {
-          // Share failed — download as fallback
-          downloadImage(result.content, format, addLog);
-          addLog("Share failed. Image downloaded instead.");
+          return;
+        }
+        // files-only failed (e.g. Opera) — fall through to step 2
+      }
+
+      // Step 2: Retry with invisible Unicode text (for browsers that require non-empty text)
+      try {
+        await navigator.share({
+          files: [file],
+          text: '\u200E',
+        });
+        addLog("Image shared.");
+        return;
+      } catch (e: any) {
+        if (e?.name === 'AbortError') {
+          addLog("Share cancelled by user.");
+          return;
         }
       }
+
+      // Both attempts failed — download as fallback
+      downloadImage(result.content, format, addLog);
+      addLog("Share failed. Image downloaded instead.");
     } else {
       // Browser doesn't support file sharing — download the image instead
       downloadImage(result.content, format, addLog);
