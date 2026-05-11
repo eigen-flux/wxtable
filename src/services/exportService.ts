@@ -107,12 +107,17 @@ export const shareWhatsApp = async (
       try {
         await navigator.share({
           files: [file],
+          text: ' ',
         });
         addLog("Image shared.");
-      } catch (e) {
-        // User cancelled or share failed — download as fallback
-        downloadImage(result.content, format, addLog);
-        addLog("Share cancelled. Image downloaded instead.");
+      } catch (e: any) {
+        if (e?.name === 'AbortError') {
+          addLog("Share cancelled by user.");
+        } else {
+          // Share failed — download as fallback
+          downloadImage(result.content, format, addLog);
+          addLog("Share failed. Image downloaded instead.");
+        }
       }
     } else {
       // Browser doesn't support file sharing — download the image instead
