@@ -33,6 +33,7 @@ export const captureTable = async (
         fontFamily: "Verdana, Geneva, sans-serif"
       },
       filter: (node: Node) => {
+        // More robust filter to prevent accessing cross-origin stylesheets
         if (node instanceof HTMLElement && (node.tagName === 'STYLE' || node.tagName === 'LINK')) {
           return false;
         }
@@ -54,6 +55,7 @@ export const captureTable = async (
 
 export const downloadImage = (content: string, format: ExportFormat, addLog: (msg: string) => void, isText: boolean = false) => {
   const now = new Date();
+  // Adjust to IST (UTC + 5:30)
   const istOffset = 5.5 * 60 * 60 * 1000;
   const istDate = new Date(now.getTime() + istOffset);
   
@@ -61,8 +63,10 @@ export const downloadImage = (content: string, format: ExportFormat, addLog: (ms
   const hhmm = istDate.toISOString().slice(11, 16).replace(/:/g, '');
   
   const fileName = `vid_obs_${yymmdd}_${hhmm}`;
+
   const link = document.createElement("a");
   
+  // Choose correct extension, format markdown might be txt or md
   let ext: string = format;
   if(format === 'markdown') ext = 'md';
   
@@ -85,45 +89,35 @@ export const shareWhatsApp = async (
   addLog: (msg: string) => void
 ) => {
   if (result.type === 'text') {
+    // Markdown/TSV: share as text via WhatsApp
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(result.content)}`, '_blank');
     addLog("Text shared.");
-    return;
-  }
+  } else {
+    // PNG/JPEG: share image file only, no caption
+    const now = new Date();
+    const istDate = new Date(now.getTime() + (5.5 * 60 * 60 * 1000));
+    const yymmdd = istDate.toISOString().slice(2, 10).replace(/-/g, '');
+    const hhmm = istDate.toISOString().slice(11, 16).replace(/:/g, '');
+    const fileName = `vid_obs_${yymmdd}_${hhmm}`;
 
-  // Handle Image Sharing
-  if (navigator.share) {
-    try {
-      const now = new Date();
-      const istDate = new Date(now.getTime() + (5.5 * 60 * 60 * 1000));
-      const yymmdd = istDate.toISOString().slice(2, 10).replace(/-/g, '');
-      const hhmm = istDate.toISOString().slice(11, 16).replace(/:/g, '');
-      const fileName = `vid_obs_${yymmdd}_${hhmm}`;
+    const blob = await (await fetch(result.content)).blob();
+    const file = new File([blob], `${fileName}.${format}`, { type: `image/${format}` });
 
-      const response = await fetch(result.content);
-      const blob = await response.blob();
-      const file = new File([blob], `${fileName}.${format}`, { type: `image/${format}` });
-
-      // Check if the browser actually supports sharing this specific file
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
         await navigator.share({
           files: [file],
-          title: 'RMC Nagpur OBS',
-          text: '', // No captions as requested
         });
         addLog("Image shared.");
-      } else {
-        throw new Error("File sharing not supported by this browser.");
+      } catch (e) {
+        // User cancelled or share failed — download as fallback
+        downloadImage(result.content, format, addLog);
+        addLog("Share cancelled. Image downloaded instead.");
       }
-    } catch (e) {
-      console.warn("Share failed, falling back to link:", e);
-      addLog("Device doesn't support direct image sharing.");
-      // Fallback to text link if image sharing fails
-      const fallbackMsg = `Latest Vidarbha Weather Observations 🌦️\nView live at imdnagpur.gov.in`;
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(fallbackMsg)}`, '_blank');
+    } else {
+      // Browser doesn't support file sharing — download the image instead
+      downloadImage(result.content, format, addLog);
+      addLog("File sharing not supported. Image downloaded.");
     }
-  } else {
-    addLog("Browser doesn't support native sharing.");
-    const fallbackMsg = `Latest Vidarbha Weather Observations 🌦️\nView live at imdnagpur.gov.in`;
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(fallbackMsg)}`, '_blank');
   }
 };
