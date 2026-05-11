@@ -33,7 +33,6 @@ export const captureTable = async (
         fontFamily: "Verdana, Geneva, sans-serif"
       },
       filter: (node: Node) => {
-        // More robust filter to prevent accessing cross-origin stylesheets
         if (node instanceof HTMLElement && (node.tagName === 'STYLE' || node.tagName === 'LINK')) {
           return false;
         }
@@ -55,7 +54,6 @@ export const captureTable = async (
 
 export const downloadImage = (content: string, format: ExportFormat, addLog: (msg: string) => void, isText: boolean = false) => {
   const now = new Date();
-  // Adjust to IST (UTC + 5:30)
   const istOffset = 5.5 * 60 * 60 * 1000;
   const istDate = new Date(now.getTime() + istOffset);
   
@@ -63,10 +61,8 @@ export const downloadImage = (content: string, format: ExportFormat, addLog: (ms
   const hhmm = istDate.toISOString().slice(11, 16).replace(/:/g, '');
   
   const fileName = `vid_obs_${yymmdd}_${hhmm}`;
-
   const link = document.createElement("a");
   
-  // Choose correct extension, format markdown might be txt or md
   let ext: string = format;
   if(format === 'markdown') ext = 'md';
   
@@ -88,37 +84,46 @@ export const shareWhatsApp = async (
   format: ExportFormat,
   addLog: (msg: string) => void
 ) => {
-  const message = result.type === 'text'
-    ? result.content
-    : `Latest Vidarbha Weather Observations 🌦️\nView live at imdnagpur.gov.in`;
-
   if (result.type === 'text') {
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank');
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(result.content)}`, '_blank');
     addLog("Text shared.");
-  } else {
-    if (navigator.share) {
+    return;
+  }
+
+  // Handle Image Sharing
+  if (navigator.share) {
+    try {
       const now = new Date();
       const istDate = new Date(now.getTime() + (5.5 * 60 * 60 * 1000));
       const yymmdd = istDate.toISOString().slice(2, 10).replace(/-/g, '');
       const hhmm = istDate.toISOString().slice(11, 16).replace(/:/g, '');
       const fileName = `vid_obs_${yymmdd}_${hhmm}`;
 
-      const blob = await (await fetch(result.content)).blob();
+      const response = await fetch(result.content);
+      const blob = await response.blob();
       const file = new File([blob], `${fileName}.${format}`, { type: `image/${format}` });
-      try {
+
+      // Check if the browser actually supports sharing this specific file
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
           title: 'RMC Nagpur OBS',
-          text: message,
+          text: '', // No captions as requested
         });
-        addLog("System share invoked.");
-      } catch (e) {
-        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank');
-        addLog("Shared via WhatsApp fallback.");
+        addLog("Image shared.");
+      } else {
+        throw new Error("File sharing not supported by this browser.");
       }
-    } else {
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank');
-      addLog("Shared via WhatsApp.");
+    } catch (e) {
+      console.warn("Share failed, falling back to link:", e);
+      addLog("Device doesn't support direct image sharing.");
+      // Fallback to text link if image sharing fails
+      const fallbackMsg = `Latest Vidarbha Weather Observations 🌦️\nView live at imdnagpur.gov.in`;
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(fallbackMsg)}`, '_blank');
     }
+  } else {
+    addLog("Browser doesn't support native sharing.");
+    const fallbackMsg = `Latest Vidarbha Weather Observations 🌦️\nView live at imdnagpur.gov.in`;
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(fallbackMsg)}`, '_blank');
   }
 };
